@@ -10,10 +10,9 @@ import { supabase } from '../lib/supabase'
 import type { Note } from '../lib/types'
 
 const subjectStyles: Record<string, string> = {
-  Physics: 'bg-indigo-100 text-indigo-700',
-  Chemistry: 'bg-emerald-100 text-emerald-700',
-  Mathematics: 'bg-amber-100 text-amber-700',
-  Biology: 'bg-rose-100 text-rose-700',
+  Sanskrit: 'bg-indigo-100 text-indigo-700',
+  'Sanskrit Grammar': 'bg-amber-100 text-amber-700',
+  'Sanskrit Literature': 'bg-emerald-100 text-emerald-700',
 }
 
 export function DashboardPage() {
@@ -21,7 +20,7 @@ export function DashboardPage() {
   const [notes, setNotes] = useState<Note[]>([])
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
-  const [subject, setSubject] = useState('All Subjects')
+  const [subject, setSubject] = useState('All Sanskrit')
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [errorText, setErrorText] = useState('')
 
@@ -35,7 +34,7 @@ export function DashboardPage() {
         setErrorText(error.message)
         toast.error('Notes could not be loaded.')
       } else {
-        setNotes((data || []) as Note[])
+        setNotes(((data || []) as Note[]).filter((note) => note.subject.toLowerCase().includes('sanskrit')))
         setErrorText('')
       }
       setLoading(false)
@@ -44,9 +43,9 @@ export function DashboardPage() {
     return () => { active = false }
   }, [])
 
-  const subjects = useMemo(() => ['All Subjects', ...Array.from(new Set(notes.map((note) => note.subject)))], [notes])
+  const subjects = useMemo(() => ['All Sanskrit', ...Array.from(new Set(notes.map((note) => note.subject)))], [notes])
   const filtered = useMemo(() => notes.filter((note) =>
-    (subject === 'All Subjects' || note.subject === subject) &&
+    (subject === 'All Sanskrit' || note.subject === subject) &&
     `${note.title} ${note.subject} ${note.chapter || ''}`.toLowerCase().includes(query.toLowerCase()),
   ), [notes, query, subject])
   const displayName = profile?.full_name?.split(' ')[0] || 'Student'
@@ -79,7 +78,7 @@ export function DashboardPage() {
             <div className="mt-4 flex items-center justify-between text-xs text-slate-500"><span className="inline-flex items-center gap-1.5"><BookOpen size={14} /> {note.total_pages} pages</span><span>{new Date(note.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</span></div>
             <Link to={`/notes/${note.id}`} className="btn-primary mt-5 w-full !py-2.5">Read notes <ChevronRight size={16} /></Link>
           </article>)}</div>}
-          {!loading && !errorText && profile?.is_paid && filtered.length === 0 && <div className="mt-8 rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center"><span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-indigo-50 text-indigo-600"><BookOpenText size={25} /></span><h3 className="mt-4 font-display text-lg font-bold text-slate-900">{query || subject !== 'All Subjects' ? 'No matching notes found' : `No notes uploaded for ${profile.batch} yet`}</h3><p className="mt-2 text-sm text-slate-500">Try another search or check back soon for new study material.</p></div>}
+          {!loading && !errorText && profile?.is_paid && filtered.length === 0 && <div className="mt-8 rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center"><span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-indigo-50 text-indigo-600"><BookOpenText size={25} /></span><h3 className="mt-4 font-display text-lg font-bold text-slate-900">{query || subject !== 'All Sanskrit' ? 'No matching notes found' : `No notes uploaded for ${profile.batch} yet`}</h3><p className="mt-2 text-sm text-slate-500">Try another search or check back soon for new study material.</p></div>}
           {!profile?.is_paid && <div className="mt-6 rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center"><span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-500"><LockKeyhole size={23} /></span><h3 className="mt-4 font-display text-lg font-bold text-slate-900">Protected study notes</h3><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">Once your account is verified, your batch notes will appear here. Your submitted transaction reference is reviewed by the institute.</p></div>}
         </div>
       </main>

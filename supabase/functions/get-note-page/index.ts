@@ -22,7 +22,7 @@ type ProfileRow = {
   current_session_id: string | null
 }
 
-type NoteRow = { id: string; storage_path: string; batch: string; total_pages: number }
+type NoteRow = { id: string; storage_path: string; batch: string; subject: string; total_pages: number }
 type DrawingContext = Pick<CanvasRenderingContext2D, 'save' | 'restore' | 'fillStyle' | 'font' | 'textAlign' | 'textBaseline' | 'translate' | 'rotate' | 'fillText' | 'globalAlpha'>
 
 class CanvasFactory {
@@ -122,10 +122,13 @@ Deno.serve(async (request: Request) => {
   }
 
   const { data: note, error: noteError } = await admin.from('notes')
-    .select('id, storage_path, batch, total_pages').eq('id', input.noteId).maybeSingle()
+    .select('id, storage_path, batch, subject, total_pages').eq('id', input.noteId).maybeSingle()
   if (noteError) return jsonResponse({ error: 'Unable to load note information.' }, 500)
   if (!note) return jsonResponse({ error: 'Note not found.' }, 404)
   const currentNote = note as NoteRow
+  if (!currentNote.subject.toLowerCase().includes('sanskrit')) {
+    return jsonResponse({ error: 'This note is not available for the Sanskrit portal.' }, 403)
+  }
   if (currentProfile.role !== 'admin' && currentNote.batch !== 'All' && currentNote.batch !== currentProfile.batch) {
     return jsonResponse({ error: 'This note is not available for your batch.' }, 403)
   }

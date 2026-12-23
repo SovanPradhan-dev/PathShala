@@ -1,21 +1,29 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, BookOpenCheck } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { getSessionToken, supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
-
-const batches = ['Class 10 Board Foundation', 'Class 12 Science / Commerce', 'Competitive Crash Course']
+import { getBatchOptions } from '../lib/courseCatalog'
 
 export function RegisterPage() {
   const navigate = useNavigate()
   const { refreshProfile } = useAuth()
+  const [batches, setBatches] = useState(getBatchOptions(undefined).map((item) => item.name))
+  const [batch, setBatch] = useState(getBatchOptions(undefined)[0]?.name || '')
   const [name, setName] = useState('')
   const [phone, setPhone] = useState('')
-  const [batch, setBatch] = useState(batches[0])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  useEffect(() => {
+    void supabase.from('portal_settings').select('batches').eq('id', 1).maybeSingle()
+      .then(({ data }) => {
+        const names = getBatchOptions(data?.batches).map((item) => item.name)
+        setBatches(names)
+        setBatch((current) => names.includes(current) ? current : names[0] || '')
+      })
+  }, [])
   async function submit(event: React.FormEvent) {
     event.preventDefault()
     if (!/^[6-9]\d{9}$/.test(phone)) {

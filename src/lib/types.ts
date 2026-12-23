@@ -29,4 +29,10 @@ export type PortalSettings = {
   teacher_name: string
   upi_id: string
   qr_image_url: string | null
+  batches: BatchOption[]
+}
+
+export type BatchOption = {
+  name: string
+  fee: number
 }

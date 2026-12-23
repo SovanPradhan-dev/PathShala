@@ -16,11 +16,7 @@ create table if not exists public.profiles (
 alter table public.profiles add column if not exists payment_batch text;
 alter table public.profiles drop constraint if exists profiles_payment_batch_check;
 alter table public.profiles add constraint profiles_payment_batch_check
-check (payment_batch is null or payment_batch in (
-  'Class 10 Board Foundation',
-  'Class 12 Science / Commerce',
-  'Competitive Crash Course'
-));
+check (payment_batch is null or btrim(payment_batch) <> '');
 
 create table if not exists public.notes (
   id uuid primary key default gen_random_uuid(),
@@ -38,8 +34,12 @@ create table if not exists public.portal_settings (
   institute_name text not null default 'Raju Sir''s Pathshala',
   teacher_name text not null default 'Raju Sir',
   upi_id text not null default 'teacher@upi',
-  qr_image_url text
+  qr_image_url text,
+  batches jsonb not null default '[{"name":"Sanskrit Foundation","fee":1499},{"name":"Sanskrit Grammar Mastery","fee":1999},{"name":"Sanskrit Literature & Exam","fee":2499}]'::jsonb
 );
+alter table public.portal_settings add column if not exists batches jsonb;
+update public.portal_settings set batches = '[{"name":"Sanskrit Foundation","fee":1499},{"name":"Sanskrit Grammar Mastery","fee":1999},{"name":"Sanskrit Literature & Exam","fee":2499}]'::jsonb where batches is null;
+alter table public.portal_settings alter column batches set not null;
 insert into public.portal_settings (id) values (1) on conflict do nothing;
 alter table public.portal_settings alter column institute_name set default 'Raju Sir''s Pathshala';
 alter table public.portal_settings alter column teacher_name set default 'Raju Sir';
@@ -64,6 +64,29 @@ as $$
     where id = (select auth.uid()) and role = 'admin'
   );
 $$;
+
+create or replace function public.delete_student_account(target_user_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_admin() then
+    raise exception 'Only administrators can delete student accounts.';
+  end if;
+  if exists (
+    select 1 from public.profiles
+    where id = target_user_id and role = 'admin'
+  ) then
+    raise exception 'Administrator accounts cannot be deleted here.';
+  end if;
+  delete from public.profiles where id = target_user_id;
+  delete from auth.users where id = target_user_id;
+end;
+$$;
+revoke all on function public.delete_student_account(uuid) from public;
+grant execute on function public.delete_student_account(uuid) to authenticated;
 
 drop policy if exists "Users can view own profile" on public.profiles;
 create policy "Users can view own profile" on public.profiles
@@ -158,12 +181,12 @@ for each row execute function public.handle_new_user();
 drop policy if exists "Paid students can view batch notes" on public.notes;
 create policy "Paid students can view batch notes" on public.notes
 for select using (
-  public.is_admin() or exists (
+  notes.subject ilike '%Sanskrit%' and (public.is_admin() or exists (
     select 1 from public.profiles p
     where p.id = (select auth.uid())
       and p.is_paid = true
       and (p.batch = notes.batch or notes.batch = 'All')
-  )
+  ))
 );
 
 drop policy if exists "Admins can manage notes" on public.notes;

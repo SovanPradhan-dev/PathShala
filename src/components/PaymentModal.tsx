@@ -4,29 +4,27 @@ import { toast } from 'sonner'
 import { supabase } from '../lib/supabase'
 import type { PortalSettings } from '../lib/types'
 import { useAuth } from '../contexts/AuthContext'
-
-const batches = ['Class 10 Board Foundation', 'Class 12 Science / Commerce', 'Competitive Crash Course']
-const fees: Record<string, number> = {
-  'Class 10 Board Foundation': 1499,
-  'Class 12 Science / Commerce': 1999,
-  'Competitive Crash Course': 2499,
-}
-const initialCourse = (batch?: string) => batch && batches.includes(batch) ? batch : batches[0]
+import { getBatchOptions } from '../lib/courseCatalog'
 
 export function PaymentModal({ open, onClose, initialBatch }: { open: boolean; onClose: () => void; initialBatch?: string }) {
   const [settings, setSettings] = useState<PortalSettings | null>(null)
-  const [batch, setBatch] = useState(initialCourse(initialBatch))
+  const batches = getBatchOptions(settings?.batches)
+  const [batch, setBatch] = useState(initialBatch || batches[0]?.name || '')
   const [utr, setUtr] = useState('')
   const [saving, setSaving] = useState(false)
   const { user } = useAuth()
 
   useEffect(() => {
     if (!open) return
-    setBatch(initialCourse(initialBatch))
     void supabase.from('portal_settings').select('*').eq('id', 1).maybeSingle()
       .then(({ data, error }) => {
         if (error) toast.error('Unable to load payment details.')
-        else setSettings(data as PortalSettings | null)
+        else {
+          const next = data as PortalSettings | null
+          setSettings(next)
+          const options = getBatchOptions(next?.batches)
+          setBatch(initialBatch && options.some((item) => item.name === initialBatch) ? initialBatch : options[0]?.name || '')
+        }
       })
   }, [open, initialBatch])
 
@@ -79,9 +77,9 @@ export function PaymentModal({ open, onClose, initialBatch }: { open: boolean; o
           </div>
           <form onSubmit={(event) => void submit(event)} className="space-y-4">
             <label className="form-label">Select your batch
-              <select className="form-input mt-1.5" value={batch} onChange={(event) => setBatch(event.target.value)}>{batches.map((item) => <option key={item}>{item}</option>)}</select>
+              <select className="form-input mt-1.5" value={batch} onChange={(event) => setBatch(event.target.value)}>{batches.map((item) => <option key={item.name}>{item.name}</option>)}</select>
             </label>
-            <div className="flex items-center justify-between rounded-xl bg-indigo-50 px-4 py-3"><span className="text-sm font-medium text-slate-600">Course fee</span><strong className="font-display text-lg text-indigo-700">₹{fees[batch]?.toLocaleString('en-IN')}</strong></div>
+            <div className="flex items-center justify-between rounded-xl bg-indigo-50 px-4 py-3"><span className="text-sm font-medium text-slate-600">Course fee</span><strong className="font-display text-lg text-indigo-700">₹{(batches.find((item) => item.name === batch)?.fee ?? 0).toLocaleString('en-IN')}</strong></div>
             <label className="form-label">UPI Transaction ID / UTR
               <input className="form-input mt-1.5 font-mono" autoComplete="off" placeholder="e.g. 412988310294" value={utr} onChange={(event) => setUtr(event.target.value)} required minLength={8} maxLength={30} />
             </label>

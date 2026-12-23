@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, CheckCircle2, FileText, ImagePlus, LoaderCircle, LockKeyhole, Plus, Search, Settings2, ShieldCheck, Trash2, UploadCloud, Users } from 'lucide-react'
+import { Check, CheckCircle2, FileText, ImagePlus, LoaderCircle, LockKeyhole, Plus, Search, Settings2, ShieldCheck, Trash2, UploadCloud, Users, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Navbar } from '../components/Navbar'
 import { useAuth } from '../contexts/AuthContext'
 import { getInstituteName, getTeacherName } from '../lib/portalBrand'
 import { supabase } from '../lib/supabase'
-import type { Note, PortalSettings, Profile } from '../lib/types'
+import type { BatchOption, Note, PortalSettings, Profile } from '../lib/types'
+import { getBatchOptions, SANSKRIT_BATCHES, SANSKRIT_SUBJECTS } from '../lib/courseCatalog'
 
 type Tab = 'students' | 'notes' | 'settings'
 const tabs: { id: Tab; label: string; icon: typeof Users }[] = [
@@ -28,14 +29,14 @@ export function AdminPage() {
   const loadData = useCallback(async () => {
     setLoading(true)
     const [studentResult, noteResult, settingsResult] = await Promise.all([
-      supabase.from('profiles').select('*').order('created_at', { ascending: false }),
+      supabase.from('profiles').select('*').eq('role', 'student').order('created_at', { ascending: false }),
       supabase.from('notes').select('*').order('created_at', { ascending: false }),
       supabase.from('portal_settings').select('*').eq('id', 1).maybeSingle(),
     ])
     const error = studentResult.error || noteResult.error || settingsResult.error
     if (error) toast.error(`Admin data could not be loaded: ${error.message}`)
     setStudents((studentResult.data || []) as Profile[])
-    setNotes((noteResult.data || []) as Note[])
+    setNotes(((noteResult.data || []) as Note[]).filter((note) => note.subject.toLowerCase().includes('sanskrit')))
     setSettings(settingsResult.data as PortalSettings | null)
     setLoading(false)
   }, [])
@@ -75,6 +76,17 @@ export function AdminPage() {
     }
   }
 
+  async function deleteStudent(student: Profile) {
+    if (!window.confirm(`Delete ${student.full_name}'s account and all of their access? This cannot be undone.`)) return
+    const { error } = await supabase.rpc('delete_student_account', { target_user_id: student.id })
+    if (error) {
+      toast.error(`Student could not be deleted: ${error.message}`)
+      return
+    }
+    setStudents((current) => current.filter((item) => item.id !== student.id))
+    toast.success(`Student account deleted: ${student.full_name}`)
+  }
+
   return (
     <>
       <Navbar />
@@ -99,12 +111,12 @@ export function AdminPage() {
             <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
               <div className="hidden grid-cols-[1.3fr_1fr_1.2fr_1fr_auto] gap-3 bg-slate-50 px-5 py-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 md:grid"><span>Student</span><span>Batch</span><span>Payment reference</span><span>Access</span><span>Device</span></div>
               {visibleStudents.map((student) => <div key={student.id} className="grid gap-3 border-t border-slate-100 p-4 first:border-t-0 md:grid-cols-[1.3fr_1fr_1.2fr_1fr_auto] md:items-center md:px-5">
-                <div><p className="font-semibold text-slate-900">{student.full_name}</p><p className="mt-0.5 text-xs text-slate-500">{student.phone} · {student.email}</p></div><div className="text-sm text-slate-600">{student.batch}{student.payment_batch && student.payment_batch !== student.batch && <p className="mt-1 text-[10px] text-amber-700">Requested: {student.payment_batch}</p>}</div><div className="font-mono text-xs text-slate-600">{student.payment_ref ? `UTR: ${student.payment_ref}` : <span className="font-sans text-slate-400">Not submitted</span>}</div><div><button onClick={() => void setPaid(student, !student.is_paid)} role="switch" aria-checked={student.is_paid} aria-label={`Set ${student.full_name} access`} className={`relative inline-flex h-7 w-[68px] items-center rounded-full px-1 transition ${student.is_paid ? 'bg-emerald-500' : 'bg-slate-300'}`}><span className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${student.is_paid ? 'translate-x-10' : ''}`} /><span className={`absolute text-[9px] font-bold text-white ${student.is_paid ? 'left-2' : 'right-2'}`}>{student.is_paid ? 'PAID' : 'OFF'}</span></button></div><div><button onClick={() => void resetDevice(student)} title="Reset device session" className="rounded-lg p-2 text-slate-500 hover:bg-amber-50 hover:text-amber-700"><LockKeyhole size={16} /></button></div>
+                <div><p className="font-semibold text-slate-900">{student.full_name}</p><p className="mt-0.5 text-xs text-slate-500">{student.phone} · {student.email}</p></div><div className="text-sm text-slate-600">{student.batch}{student.payment_batch && student.payment_batch !== student.batch && <p className="mt-1 text-[10px] text-amber-700">Requested: {student.payment_batch}</p>}</div><div className="font-mono text-xs text-slate-600">{student.payment_ref ? `UTR: ${student.payment_ref}` : <span className="font-sans text-slate-400">Not submitted</span>}</div><div><button onClick={() => void setPaid(student, !student.is_paid)} role="switch" aria-checked={student.is_paid} aria-label={`Set ${student.full_name} access`} className={`relative inline-flex h-7 w-[68px] items-center rounded-full px-1 transition ${student.is_paid ? 'bg-emerald-500' : 'bg-slate-300'}`}><span className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${student.is_paid ? 'translate-x-10' : ''}`} /><span className={`absolute text-[9px] font-bold text-white ${student.is_paid ? 'left-2' : 'right-2'}`}>{student.is_paid ? 'PAID' : 'OFF'}</span></button></div><div className="flex items-center gap-1"><button onClick={() => void resetDevice(student)} title="Reset device session" className="rounded-lg p-2 text-slate-500 hover:bg-amber-50 hover:text-amber-700"><LockKeyhole size={16} /></button><button onClick={() => void deleteStudent(student)} title="Delete student account" className="rounded-lg p-2 text-slate-500 hover:bg-rose-50 hover:text-rose-600"><Trash2 size={16} /></button></div>
               </div>)}
               {visibleStudents.length === 0 && <div className="p-10 text-center text-sm text-slate-500">No students match these filters.</div>}
             </div>
           </section>}
-          {!loading && tab === 'notes' && <NotesManager notes={notes} onRefresh={() => void loadData()} />}
+          {!loading && tab === 'notes' && <NotesManager notes={notes} batchNames={getBatchOptions(settings?.batches).map((item) => item.name)} onRefresh={() => void loadData()} />}
           {!loading && tab === 'settings' && settings && <SettingsForm settings={settings} onSaved={(next) => setSettings(next)} />}
         </div>
       </main>
@@ -112,7 +124,7 @@ export function AdminPage() {
   )
 }
 
-function NotesManager({ notes, onRefresh }: { notes: Note[]; onRefresh: () => void }) {
+function NotesManager({ notes, batchNames, onRefresh }: { notes: Note[]; batchNames: string[]; onRefresh: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const parseRequest = useRef(0)
   const [file, setFile] = useState<File | null>(null)
@@ -122,7 +134,7 @@ function NotesManager({ notes, onRefresh }: { notes: Note[]; onRefresh: () => vo
   const [title, setTitle] = useState('')
   const [chapter, setChapter] = useState('')
   const [subject, setSubject] = useState('Sanskrit')
-  const [batch, setBatch] = useState('Class 12 Science / Commerce')
+  const [batch, setBatch] = useState<string>(batchNames[0] || SANSKRIT_BATCHES[0])
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState<string | null>(null)
   async function chooseFile(selected: File | null) {
@@ -233,9 +245,9 @@ function NotesManager({ notes, onRefresh }: { notes: Note[]; onRefresh: () => vo
       {fileError && <p className="mt-2 text-xs text-rose-600">{fileError}</p>}
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <label className="form-label sm:col-span-2">Note title<input className="form-input mt-1.5" required value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Sanskrit Grammar: Sandhi" /></label>
-        <label className="form-label">Subject<select className="form-input mt-1.5" value={subject} onChange={(event) => setSubject(event.target.value)}>{['Sanskrit', 'Sanskrit Grammar', 'Sanskrit Literature', 'Other'].map((item) => <option key={item}>{item}</option>)}</select></label>
+        <label className="form-label">Subject<select className="form-input mt-1.5" value={subject} onChange={(event) => setSubject(event.target.value)}>{SANSKRIT_SUBJECTS.map((item) => <option key={item}>{item}</option>)}</select></label>
         <label className="form-label">Chapter<input className="form-input mt-1.5" value={chapter} onChange={(event) => setChapter(event.target.value)} placeholder="04" /></label>
-        <label className="form-label">Target batch<select className="form-input mt-1.5" value={batch} onChange={(event) => setBatch(event.target.value)}>{['Class 10 Board Foundation', 'Class 12 Science / Commerce', 'Competitive Crash Course', 'All'].map((item) => <option key={item}>{item}</option>)}</select></label>
+        <label className="form-label">Target batch<select className="form-input mt-1.5" value={batch} onChange={(event) => setBatch(event.target.value)}>{[...batchNames, 'All'].map((item) => <option key={item}>{item}</option>)}</select></label>
         <label className="form-label">Total pages<input className="form-input mt-1.5" type="number" min="1" value={pageCount ?? ''} readOnly placeholder={readingPdf ? 'Reading PDF…' : 'Detected from PDF'} /></label>
       </div>
       <button disabled={busy || readingPdf || !file || !pageCount} className="btn-primary mt-5 w-full">{busy ? <><LoaderCircle className="animate-spin" size={16} /> Uploading securely…</> : readingPdf ? <><LoaderCircle className="animate-spin" size={16} /> Reading PDF…</> : <><Plus size={16} /> Upload protected PDF</>}</button>
@@ -252,10 +264,22 @@ function SettingsForm({ settings, onSaved }: { settings: PortalSettings; onSaved
   const [institute, setInstitute] = useState(getInstituteName(settings.institute_name))
   const [teacher, setTeacher] = useState(getTeacherName(settings.teacher_name))
   const [upi, setUpi] = useState(settings.upi_id)
+  const [batches, setBatches] = useState<BatchOption[]>(getBatchOptions(settings.batches))
   const [qr, setQr] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   async function save(event: React.FormEvent) {
     event.preventDefault()
+    const cleanBatches = batches
+      .map((item) => ({ name: item.name.trim(), fee: Number(item.fee) }))
+      .filter((item) => item.name && Number.isFinite(item.fee) && item.fee >= 0)
+    if (!cleanBatches.length) {
+      toast.error('Add at least one batch.')
+      return
+    }
+    if (new Set(cleanBatches.map((item) => item.name.toLowerCase())).size !== cleanBatches.length) {
+      toast.error('Batch names must be unique.')
+      return
+    }
     setBusy(true)
     let qrUrl = settings.qr_image_url
     if (qr) {
@@ -270,7 +294,7 @@ function SettingsForm({ settings, onSaved }: { settings: PortalSettings; onSaved
       qrUrl = supabase.storage.from('portal-assets').getPublicUrl(path).data.publicUrl
     }
     const { data, error } = await supabase.from('portal_settings').update({
-      institute_name: institute.trim(), teacher_name: teacher.trim(), upi_id: upi.trim(), qr_image_url: qrUrl,
+      institute_name: institute.trim(), teacher_name: teacher.trim(), upi_id: upi.trim(), qr_image_url: qrUrl, batches: cleanBatches,
     }).eq('id', 1).select('*').single()
     setBusy(false)
     if (error) { toast.error(`Settings could not be saved: ${error.message}`); return }
@@ -281,6 +305,10 @@ function SettingsForm({ settings, onSaved }: { settings: PortalSettings; onSaved
   return <form onSubmit={(event) => void save(event)} className="card mt-6 max-w-2xl p-5 sm:p-7">
     <div className="mb-6"><h2 className="font-display text-lg font-bold text-slate-900">Institute details</h2><p className="mt-1 text-xs text-slate-500">These details are shown in the student enrollment flow.</p></div>
     <div className="grid gap-4 sm:grid-cols-2"><label className="form-label">Institute name<input className="form-input mt-1.5" required value={institute} onChange={(event) => setInstitute(event.target.value)} /></label><label className="form-label">Teacher name<input className="form-input mt-1.5" required value={teacher} onChange={(event) => setTeacher(event.target.value)} /></label><label className="form-label sm:col-span-2">UPI ID<input className="form-input mt-1.5 font-mono" required value={upi} onChange={(event) => setUpi(event.target.value)} placeholder="teacher@upi" /></label>
+      <div className="sm:col-span-2">
+        <div className="mb-2 flex items-center justify-between"><div><p className="form-label">Sanskrit batches</p><p className="mt-1 text-xs text-slate-500">Batch names and monthly fees shown to students.</p></div><button type="button" onClick={() => setBatches((current) => [...current, { name: '', fee: 0 }])} className="rounded-lg border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50">Add batch</button></div>
+        <div className="space-y-2">{batches.map((item, index) => <div key={index} className="grid grid-cols-[1fr_140px_auto] items-center gap-2"><input className="form-input" required value={item.name} onChange={(event) => setBatches((current) => current.map((batch, batchIndex) => batchIndex === index ? { ...batch, name: event.target.value } : batch))} placeholder="Batch name" /><input className="form-input" type="number" min="0" step="1" required value={item.fee} onChange={(event) => setBatches((current) => current.map((batch, batchIndex) => batchIndex === index ? { ...batch, fee: Number(event.target.value) } : batch))} placeholder="Fee" /><button type="button" disabled={batches.length === 1} onClick={() => setBatches((current) => current.filter((_, batchIndex) => batchIndex !== index))} className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40" aria-label={`Remove batch ${index + 1}`}><X size={17} /></button></div>)}</div>
+      </div>
       <label className="form-label sm:col-span-2">Payment QR code <span className="mt-1.5 flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-3 text-sm font-medium text-slate-600 hover:border-indigo-300"><ImagePlus size={18} className="text-indigo-600" />{qr?.name || 'Choose a QR image (PNG/JPG/WebP)'}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(event) => setQr(event.target.files?.[0] || null)} /></span>{settings.qr_image_url && <span className="mt-2 block text-xs text-emerald-700"><Check size={12} className="mr-1 inline" /> QR code currently configured</span>}</label>
     </div>
     <button disabled={busy} className="btn-primary mt-6">{busy ? 'Saving…' : 'Save settings'}</button>

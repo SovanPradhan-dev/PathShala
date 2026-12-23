@@ -6,6 +6,7 @@ React + Vite frontend for the protected student notes portal, with Supabase Auth
 
 1. Copy `.env.example` to `.env.local` and fill in the Supabase project URL and publishable key (or legacy anon key).
 2. In the Supabase SQL Editor, run `supabase/schema.sql`.
+   To enable teacher-side student deletion on an existing project, also run `supabase/migrations/20261223205000_delete_student_account.sql` in the SQL Editor.
    If you already ran an earlier version, rerun it to update the default portal branding, or run:
 
    ```sql

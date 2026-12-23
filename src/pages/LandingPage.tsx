@@ -6,22 +6,21 @@ import { Navbar } from '../components/Navbar'
 import { PaymentModal } from '../components/PaymentModal'
 import { DEFAULT_TEACHER_NAME, getTeacherName } from '../lib/portalBrand'
 import { supabase } from '../lib/supabase'
-
-const courses = [
-  { title: 'Class 10 Board Foundation', description: 'Build strong fundamentals and score with confidence.', tags: ['Mathematics', 'Science', 'English'], notes: '120+ notes', fee: '₹1,499', icon: '10', color: 'bg-indigo-100 text-indigo-700' },
-  { title: 'Class 12 Science / Commerce', description: 'Structured revision for your most important year.', tags: ['Physics', 'Chemistry', 'Maths'], notes: '180+ notes', fee: '₹1,999', icon: '12', color: 'bg-emerald-100 text-emerald-700' },
-  { title: 'Competitive Crash Course', description: 'Exam-focused concepts, practice and quick revision.', tags: ['JEE', 'NEET', 'Practice'], notes: '90+ notes', fee: '₹2,499', icon: '★', color: 'bg-amber-100 text-amber-700' },
-]
+import { getBatchOptions } from '../lib/courseCatalog'
 
 export function LandingPage() {
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [chosenBatch, setChosenBatch] = useState<string>()
   const [teacherName, setTeacherName] = useState(DEFAULT_TEACHER_NAME)
+  const [batchOptions, setBatchOptions] = useState(getBatchOptions(undefined))
   useEffect(() => {
-    void supabase.from('portal_settings').select('teacher_name').eq('id', 1).maybeSingle()
+    void supabase.from('portal_settings').select('teacher_name, batches').eq('id', 1).maybeSingle()
       .then(({ data, error }) => {
         if (error) console.error('Unable to load teacher name:', error.message)
-        else setTeacherName(getTeacherName(data?.teacher_name))
+        else {
+          setTeacherName(getTeacherName(data?.teacher_name))
+          setBatchOptions(getBatchOptions(data?.batches))
+        }
       })
   }, [])
   function enroll(batch?: string) {
@@ -47,8 +46,8 @@ export function LandingPage() {
             <motion.div initial={{ opacity: 0, scale: .97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: .65, delay: .12 }} className="relative mx-auto w-full max-w-[500px]">
               <div className="absolute -left-8 top-12 h-32 w-32 rounded-full bg-indigo-300/30 blur-3xl" /><div className="absolute -right-4 bottom-8 h-40 w-40 rounded-full bg-emerald-200/50 blur-3xl" />
               <div className="relative rotate-1 rounded-[30px] border border-white/90 bg-white/75 p-4 shadow-[0_30px_90px_-40px_rgba(49,46,129,.45)] backdrop-blur-xl sm:p-6">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-4"><div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-600 text-white"><BookOpenCheck size={19} /></span><div><p className="text-sm font-bold text-slate-900">Physics • Chapter 04</p><p className="text-xs text-slate-500">Electrostatics · 18 pages</p></div></div><span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700">Verified</span></div>
-                <div className="note-preview my-5 rounded-2xl border border-slate-200 p-6 sm:p-8"><div className="mx-auto max-w-[300px]"><p className="text-center text-[10px] font-bold uppercase tracking-[.25em] text-indigo-600">Raju Sir's Pathshala</p><h3 className="mt-4 text-center font-display text-xl font-extrabold text-slate-800">Electric Potential<br />& Capacitance</h3><div className="mx-auto my-5 h-px w-14 bg-indigo-300" /><p className="text-xs leading-6 text-slate-500">The electric potential at a point is the work done per unit charge in bringing a positive test charge from infinity to that point…</p><div className="mt-5 grid grid-cols-2 gap-3"><div className="h-16 rounded-lg bg-indigo-50 p-2"><div className="h-2 w-14 rounded bg-indigo-200" /><div className="mt-2 h-2 w-20 rounded bg-slate-200" /></div><div className="h-16 rounded-lg bg-slate-100 p-2"><div className="h-2 w-14 rounded bg-slate-300" /><div className="mt-2 h-2 w-20 rounded bg-slate-200" /></div></div></div></div>
+                <div className="flex items-center justify-between border-b border-slate-100 pb-4"><div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-600 text-white"><BookOpenCheck size={19} /></span><div><p className="text-sm font-bold text-slate-900">Sanskrit Grammar • Chapter 04</p><p className="text-xs text-slate-500">Sandhi · 18 pages</p></div></div><span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700">Verified</span></div>
+                <div className="note-preview my-5 rounded-2xl border border-slate-200 p-6 sm:p-8"><div className="mx-auto max-w-[300px]"><p className="text-center text-[10px] font-bold uppercase tracking-[.25em] text-indigo-600">Raju Sir's Pathshala</p><h3 className="mt-4 text-center font-display text-xl font-extrabold text-slate-800">Sanskrit<br />Sandhi</h3><div className="mx-auto my-5 h-px w-14 bg-indigo-300" /><p className="text-xs leading-6 text-slate-500">Sandhi is the process of joining two nearby sounds according to Sanskrit rules…</p><div className="mt-5 grid grid-cols-2 gap-3"><div className="h-16 rounded-lg bg-indigo-50 p-2"><div className="h-2 w-14 rounded bg-indigo-200" /><div className="mt-2 h-2 w-20 rounded bg-slate-200" /></div><div className="h-16 rounded-lg bg-slate-100 p-2"><div className="h-2 w-14 rounded bg-slate-300" /><div className="mt-2 h-2 w-20 rounded bg-slate-200" /></div></div></div></div>
                 <div className="flex items-center justify-between rounded-2xl bg-slate-900 px-4 py-3 text-white"><div className="flex items-center gap-2 text-xs font-semibold"><LockKeyhole size={15} className="text-emerald-400" /> Protected content</div><div className="text-[10px] font-mono text-slate-400">STUDENT • 82••• 194</div></div>
               </div>
               <div className="absolute -right-4 top-[38%] hidden rounded-xl border border-slate-100 bg-white px-4 py-3 shadow-xl sm:block"><div className="flex items-center gap-2 text-xs font-bold text-slate-800"><ShieldCheck size={16} className="text-emerald-500" /> Verified students only</div></div>
@@ -58,7 +57,7 @@ export function LandingPage() {
         <section id="courses" className="scroll-mt-24 bg-white py-20">
           <div className="mx-auto max-w-7xl px-5 lg:px-8">
             <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="eyebrow">Learn with a plan</p><h2 className="section-title">Choose your learning path</h2><p className="mt-3 max-w-xl text-slate-500">Focused batches, thoughtfully structured for the goals ahead.</p></div><span className="text-sm font-semibold text-slate-400">2026–27 Admissions open</span></div>
-            <div className="grid gap-5 md:grid-cols-3">{courses.map((course, index) => <motion.article key={course.title} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: index * .08 }} className="card group flex flex-col p-6"><div className="mb-5 flex items-center justify-between"><span className={`grid h-12 w-12 place-items-center rounded-2xl font-display text-lg font-extrabold ${course.color}`}>{course.icon}</span><span className="text-xs font-semibold text-slate-400">{course.notes}</span></div><h3 className="font-display text-lg font-bold text-slate-900">{course.title}</h3><p className="mt-2 min-h-12 text-sm leading-6 text-slate-500">{course.description}</p><div className="mt-4 flex flex-wrap gap-2">{course.tags.map((tag) => <span key={tag} className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">{tag}</span>)}</div><div className="mt-6 flex items-end justify-between border-t border-slate-100 pt-5"><div><span className="text-xs text-slate-400">Course fee</span><p className="font-display text-xl font-extrabold text-slate-900">{course.fee}<span className="text-xs font-medium text-slate-400"> / month</span></p></div><button onClick={() => enroll(course.title)} className="btn-secondary !px-3 !py-2 text-xs">Enroll <ArrowRight size={14} /></button></div></motion.article>)}</div>
+            <div className="grid gap-5 md:grid-cols-3">{batchOptions.map((course, index) => <motion.article key={course.name} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: index * .08 }} className="card group flex flex-col p-6"><div className="mb-5 flex items-center justify-between"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-100 font-display text-lg font-extrabold text-indigo-700">{index === 0 ? 'क' : index === 1 ? 'व्य' : 'प'}</span><span className="text-xs font-semibold text-slate-400">Sanskrit batch</span></div><h3 className="font-display text-lg font-bold text-slate-900">{course.name}</h3><p className="mt-2 min-h-12 text-sm leading-6 text-slate-500">Sanskrit study, revision and protected chapter notes for this batch.</p><div className="mt-4 flex flex-wrap gap-2">{['Sanskrit', 'Grammar', 'Literature'].map((tag) => <span key={tag} className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">{tag}</span>)}</div><div className="mt-6 flex items-end justify-between border-t border-slate-100 pt-5"><div><span className="text-xs text-slate-400">Course fee</span><p className="font-display text-xl font-extrabold text-slate-900">₹{course.fee.toLocaleString('en-IN')}<span className="text-xs font-medium text-slate-400"> / month</span></p></div><button onClick={() => enroll(course.name)} className="btn-secondary !px-3 !py-2 text-xs">Enroll <ArrowRight size={14} /></button></div></motion.article>)}</div>
           </div>
         </section>
         <section id="how-it-works" className="bg-slate-50 py-20">
