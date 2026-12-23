@@ -74,7 +74,7 @@ function applyWatermark(context: DrawingContext, width: number, height: number, 
 }
 
 Deno.serve(async (request: Request) => {
-  if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+  if (request.method === 'OPTIONS') return new Response('ok', { status: 200, headers: corsHeaders })
   if (request.method !== 'POST') return jsonResponse({ error: 'Method not allowed.' }, 405)
 
   const authorization = request.headers.get('authorization')
