@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Navbar } from '../components/Navbar'
 import { useAuth } from '../contexts/AuthContext'
+import { getInstituteName, getTeacherName } from '../lib/portalBrand'
 import { supabase } from '../lib/supabase'
 import type { Note, PortalSettings, Profile } from '../lib/types'
 
@@ -189,8 +190,8 @@ function NotesManager({ notes, onRefresh }: { notes: Note[]; onRefresh: () => vo
 }
 
 function SettingsForm({ settings, onSaved }: { settings: PortalSettings; onSaved: (settings: PortalSettings) => void }) {
-  const [institute, setInstitute] = useState(settings.institute_name)
-  const [teacher, setTeacher] = useState(settings.teacher_name)
+  const [institute, setInstitute] = useState(getInstituteName(settings.institute_name))
+  const [teacher, setTeacher] = useState(getTeacherName(settings.teacher_name))
   const [upi, setUpi] = useState(settings.upi_id)
   const [qr, setQr] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)

@@ -2,17 +2,18 @@ import { Menu, X, BookOpen, LogOut, UserRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
+import { DEFAULT_INSTITUTE_NAME, getInstituteName } from '../lib/portalBrand'
 import { supabase } from '../lib/supabase'
 
 export function Navbar() {
   const [open, setOpen] = useState(false)
-  const [instituteName, setInstituteName] = useState("Raju Sir's Pathshala")
+  const [instituteName, setInstituteName] = useState(DEFAULT_INSTITUTE_NAME)
   const { user, profile, signOut } = useAuth()
   useEffect(() => {
     void supabase.from('portal_settings').select('institute_name').eq('id', 1).maybeSingle()
       .then(({ data, error }) => {
         if (error) console.error('Unable to load institute name:', error.message)
-        else if (data?.institute_name) setInstituteName(data.institute_name)
+        else setInstituteName(getInstituteName(data?.institute_name))
       })
   }, [])
   return (

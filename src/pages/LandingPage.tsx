@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { Navbar } from '../components/Navbar'
 import { PaymentModal } from '../components/PaymentModal'
+import { DEFAULT_TEACHER_NAME, getTeacherName } from '../lib/portalBrand'
 import { supabase } from '../lib/supabase'
 
 const courses = [
@@ -15,12 +16,12 @@ const courses = [
 export function LandingPage() {
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [chosenBatch, setChosenBatch] = useState<string>()
-  const [teacherName, setTeacherName] = useState('Lead Educator')
+  const [teacherName, setTeacherName] = useState(DEFAULT_TEACHER_NAME)
   useEffect(() => {
     void supabase.from('portal_settings').select('teacher_name').eq('id', 1).maybeSingle()
       .then(({ data, error }) => {
         if (error) console.error('Unable to load teacher name:', error.message)
-        else if (data?.teacher_name) setTeacherName(data.teacher_name)
+        else setTeacherName(getTeacherName(data?.teacher_name))
       })
   }, [])
   function enroll(batch?: string) {
