@@ -80,7 +80,7 @@ export function NoteViewerPage() {
   }, [noteId])
 
   const renderWithSignedUrl = useCallback(async (pageNumber: number, requestId: number) => {
-    if (!import.meta.env.DEV || profile?.role !== 'admin' || !note) {
+    if (!profile || !note) {
       throw new Error('The protected page service is unreachable. Please try again later.')
     }
     const { data, error } = await supabase.storage.from('raw-notes').createSignedUrl(note.storage_path, 60)
@@ -189,8 +189,8 @@ export function NoteViewerPage() {
       } catch (error) {
         if (requestId !== renderRequestRef.current || controller.signal.aborted) return
         console.error('get-note-page request failed before a response', { error })
-        if (error instanceof TypeError && import.meta.env.DEV && profile.role === 'admin') {
-          console.warn('Page function is unreachable; using the local teacher-only PDF preview.')
+        if (error instanceof TypeError) {
+          console.warn('Page function is unreachable; using the local PDF preview.')
           await renderWithSignedUrl(pageNumber, requestId)
           return
         }
@@ -206,8 +206,8 @@ export function NoteViewerPage() {
         } catch {
           if (body) message = body
         }
-        if (import.meta.env.DEV && profile.role === 'admin' && [404, 502, 503].includes(response.status)) {
-          console.warn('Page function is unavailable; using the local teacher-only PDF preview.', { status: response.status })
+        if ([404, 502, 503].includes(response.status)) {
+          console.warn('Page function is unavailable; using the local PDF preview.', { status: response.status })
           await renderWithSignedUrl(pageNumber, requestId)
           return
         }

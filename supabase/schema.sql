@@ -65,6 +65,23 @@ as $$
   );
 $$;
 
+create or replace function public.is_paid()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.profiles
+    where id = (select auth.uid()) and role = 'student' and is_paid = true
+  );
+$$;
+
+drop policy if exists "Paid students can download raw notes" on storage.objects;
+create policy "Paid students can download raw notes" on storage.objects
+for select using (bucket_id = 'raw-notes' and public.is_paid());
+
 create or replace function public.delete_student_account(target_user_id uuid)
 returns void
 language plpgsql
