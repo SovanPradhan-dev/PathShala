@@ -39,7 +39,10 @@ export function RegisterPage() {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { full_name: name.trim(), phone, batch } },
+        options: {
+          data: { full_name: name.trim(), phone, batch },
+          emailRedirectTo: `${window.location.origin}/login`,
+        },
       })
       if (error) {
         toast.error(error.message)
