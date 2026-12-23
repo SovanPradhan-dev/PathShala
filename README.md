@@ -20,7 +20,30 @@ React + Vite frontend for the protected student notes portal, with Supabase Auth
    npm run dev
    ```
 
-4. Create the teacher account through `/register`, verify its email if email confirmation is enabled, and sign in once. Promote it in SQL:
+4. Create the teacher account through `/register`, verify its email if email confirmation is enabled, and sign in once. For an existing project, run this updated trigger function in the Supabase SQL Editor so trusted database-owner updates can promote profiles while app users remain protected:
+
+   ```sql
+   create or replace function public.protect_profile_sensitive_columns()
+   returns trigger
+   language plpgsql
+   security definer
+   set search_path = ''
+   as $$
+   begin
+     if session_user <> 'postgres' and not public.is_admin() then
+       new.role := old.role;
+       new.is_paid := old.is_paid;
+       new.full_name := old.full_name;
+       new.phone := old.phone;
+       new.email := old.email;
+       new.batch := old.batch;
+     end if;
+     return new;
+   end;
+   $$;
+   ```
+
+   Then promote the account:
 
    ```sql
    update public.profiles

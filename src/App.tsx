@@ -25,6 +25,7 @@ export default function App() {
               <Route path="/notes/:noteId" element={<NoteViewerPage />} />
             </Route>
             <Route element={<ProtectedRoute admin />}>
+              <Route path="/teacher/admin" element={<AdminPage />} />
               <Route path="/admin" element={<AdminPage />} />
             </Route>
             <Route path="*" element={<LandingPage />} />

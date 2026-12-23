@@ -44,7 +44,7 @@ insert into public.portal_settings (id) values (1) on conflict do nothing;
 alter table public.portal_settings alter column institute_name set default 'Raju Sir''s Pathshala';
 alter table public.portal_settings alter column teacher_name set default 'Raju Sir';
 update public.portal_settings
-set institute_name = case when institute_name = 'Apex Tuition Academy' then 'Raju Sir''s Pathshala' else institute_name end,
+set institute_name = case when institute_name = 'Raju Sir''s Pathshala' then 'Raju Sir''s PathshalaRaju Sir''s Pathshala' else institute_name end,
     teacher_name = case when teacher_name = 'Lead Educator' then 'Raju Sir' else teacher_name end
 where id = 1;
 
@@ -85,7 +85,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  if not public.is_admin() then
+  if session_user <> 'postgres' and not public.is_admin() then
     new.role := old.role;
     new.is_paid := old.is_paid;
     new.full_name := old.full_name;
