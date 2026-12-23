@@ -18,7 +18,7 @@ export function LoginPage() {
     try {
       const signedInProfile = await signIn(email, password)
       if (isAdminPortal && signedInProfile?.role !== 'admin') {
-        toast.error('This account does not have teacher/admin access. Ask the administrator to grant access.')
+        toast.error('This account does not have teacher access. Ask the site owner to grant access.')
         return
       }
       toast.success('Welcome back')
@@ -34,7 +34,7 @@ export function LoginPage() {
       <section className="flex items-center justify-center px-5 py-12">
         <div className="w-full max-w-md">
           <Link to="/" className="mb-12 inline-flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-indigo-600"><ArrowLeft size={16} /> Back to home</Link>
-          <p className="eyebrow">{isAdminPortal ? 'Teacher / Admin portal' : 'Student portal'}</p><h1 className="font-display text-3xl font-extrabold tracking-tight text-slate-900">Welcome back</h1><p className="mt-2 text-sm text-slate-500">{isAdminPortal ? 'Sign in with an account that has teacher/admin access.' : 'Sign in to pick up where you left off.'}</p>
+          <p className="eyebrow">{isAdminPortal ? 'Teacher portal' : 'Student portal'}</p><h1 className="font-display text-3xl font-extrabold tracking-tight text-slate-900">Welcome back</h1><p className="mt-2 text-sm text-slate-500">{isAdminPortal ? 'Sign in with the teacher account.' : 'Sign in to pick up where you left off.'}</p>
           {params.get('session') === 'expired' && <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">Your account was signed in on another device. Sign in here to make this your active device.</div>}
           <form onSubmit={(event) => void submit(event)} className="mt-8 space-y-5">
             <label className="form-label">Email address<input type="email" className="form-input mt-2" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>

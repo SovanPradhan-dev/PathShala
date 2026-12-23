@@ -114,44 +114,102 @@ export function AdminPage() {
 
 function NotesManager({ notes, onRefresh }: { notes: Note[]; onRefresh: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null)
+  const parseRequest = useRef(0)
   const [file, setFile] = useState<File | null>(null)
+  const [pageCount, setPageCount] = useState<number | null>(null)
+  const [readingPdf, setReadingPdf] = useState(false)
+  const [fileError, setFileError] = useState('')
   const [title, setTitle] = useState('')
   const [chapter, setChapter] = useState('')
-  const [subject, setSubject] = useState('Physics')
+  const [subject, setSubject] = useState('Sanskrit')
   const [batch, setBatch] = useState('Class 12 Science / Commerce')
-  const [pages, setPages] = useState('1')
   const [busy, setBusy] = useState(false)
   const [deleting, setDeleting] = useState<string | null>(null)
+  async function chooseFile(selected: File | null) {
+    const requestId = ++parseRequest.current
+    setFile(selected)
+    setPageCount(null)
+    setFileError('')
+    if (!selected) {
+      setReadingPdf(false)
+      return
+    }
+    if ((selected.type !== 'application/pdf' && !selected.name.toLowerCase().endsWith('.pdf')) || selected.size > 50 * 1024 * 1024) {
+      setFile(null)
+      setReadingPdf(false)
+      setFileError(selected.size > 50 * 1024 * 1024 ? 'PDF files must be 50 MB or smaller.' : 'Choose a PDF file.')
+      if (fileRef.current) fileRef.current.value = ''
+      return
+    }
+    setReadingPdf(true)
+    try {
+      const { PDFDocument } = await import('pdf-lib')
+      const pdf = await PDFDocument.load(await selected.arrayBuffer(), { updateMetadata: false })
+      if (requestId !== parseRequest.current) return
+      const count = pdf.getPageCount()
+      if (!count) throw new Error('The PDF contains no pages.')
+      if (count > 500) throw new Error('PDFs must contain 500 pages or fewer.')
+      setPageCount(count)
+    } catch (error) {
+      if (requestId !== parseRequest.current) return
+      setFile(null)
+      setFileError(error instanceof Error ? `Could not read this PDF: ${error.message}` : 'Could not read this PDF.')
+      if (fileRef.current) fileRef.current.value = ''
+    } finally {
+      if (requestId === parseRequest.current) setReadingPdf(false)
+    }
+  }
   async function upload(event: React.FormEvent) {
     event.preventDefault()
-    if (!file || file.type !== 'application/pdf') {
+    if (!file || !pageCount) {
       toast.error('Choose a PDF file to upload.')
       return
     }
     setBusy(true)
-    const path = `${crypto.randomUUID()}-${file.name.replace(/[^\w.-]/g, '_')}`
-    const { error: storageError } = await supabase.storage.from('raw-notes').upload(path, file, { contentType: 'application/pdf', upsert: false })
-    if (storageError) {
+    const batchFolder = batch.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'batch'
+    const path = `${batchFolder}/${crypto.randomUUID()}.pdf`
+    let uploadedPath: string | null = null
+    try {
+      const { error: storageError } = await supabase.storage.from('raw-notes').upload(path, file, { contentType: 'application/pdf', upsert: false })
+      if (storageError) {
+        toast.error(`PDF upload failed: ${storageError.message}`)
+        return
+      }
+      uploadedPath = path
+      const { error: rowError } = await supabase.from('notes').insert({
+        title: title.trim(), chapter: chapter.trim() || null, subject, batch,
+        storage_path: path, total_pages: pageCount,
+      })
+      if (rowError) {
+        const { error: cleanupError } = await supabase.storage.from('raw-notes').remove([path])
+        if (!cleanupError) uploadedPath = null
+        toast.error(`Note record could not be created: ${rowError.message}${cleanupError ? ` (orphan cleanup failed: ${cleanupError.message})` : ''}`)
+        return
+      }
+      uploadedPath = null
+      setFile(null)
+      setPageCount(null)
+      setFileError('')
+      setTitle('')
+      if (fileRef.current) fileRef.current.value = ''
+      toast.success('Protected note uploaded')
+      onRefresh()
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Unexpected upload error.'
+      let cleanupMessage = ''
+      if (uploadedPath) {
+        try {
+          const { error: cleanupError } = await supabase.storage.from('raw-notes').remove([uploadedPath])
+          if (cleanupError) cleanupMessage = ` (orphan cleanup failed: ${cleanupError.message})`
+          else uploadedPath = null
+        } catch (cleanupError) {
+          cleanupMessage = ` (orphan cleanup failed: ${cleanupError instanceof Error ? cleanupError.message : 'unexpected error'})`
+        }
+      }
+      toast.error(`PDF upload failed: ${message}${cleanupMessage}`)
+    } finally {
       setBusy(false)
-      toast.error(`PDF upload failed: ${storageError.message}`)
-      return
     }
-    const { error: rowError } = await supabase.from('notes').insert({
-      title: title.trim(), chapter: chapter.trim() || null, subject, batch,
-      storage_path: path, total_pages: Number(pages),
-    })
-    if (rowError) {
-      const { error: cleanupError } = await supabase.storage.from('raw-notes').remove([path])
-      setBusy(false)
-      toast.error(`Note record could not be created: ${rowError.message}${cleanupError ? ` (orphan cleanup failed: ${cleanupError.message})` : ''}`)
-      return
-    }
-    setFile(null)
-    setTitle('')
-    if (fileRef.current) fileRef.current.value = ''
-    setBusy(false)
-    toast.success('Protected note uploaded')
-    onRefresh()
   }
   async function remove(note: Note) {
     if (!window.confirm(`Delete "${note.title}" and its protected PDF? This cannot be undone.`)) return
@@ -170,16 +228,17 @@ function NotesManager({ notes, onRefresh }: { notes: Note[]; onRefresh: () => vo
   return <section className="grid gap-6 pt-6 lg:grid-cols-[.9fr_1.1fr]">
     <form onSubmit={(event) => void upload(event)} className="card p-5 sm:p-6">
       <div className="mb-5"><h2 className="font-display text-lg font-bold text-slate-900">Publish protected notes</h2><p className="mt-1 text-xs text-slate-500">PDFs are stored in the private raw-notes bucket.</p></div>
-      <button type="button" onClick={() => fileRef.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); const dropped = event.dataTransfer.files[0]; if (dropped) setFile(dropped) }} className="flex w-full flex-col items-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 px-5 py-8 text-center transition hover:border-indigo-300 hover:bg-indigo-50/40"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-indigo-600 shadow-sm"><UploadCloud size={22} /></span><span className="mt-3 text-sm font-bold text-slate-800">{file?.name || 'Drop your PDF here, or browse'}</span><span className="mt-1 text-xs text-slate-400">PDF only · Up to 50 MB</span></button>
-      <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(event) => setFile(event.target.files?.[0] || null)} />
+      <button type="button" onClick={() => fileRef.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); const dropped = event.dataTransfer.files[0]; if (dropped) void chooseFile(dropped) }} className="flex w-full flex-col items-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50 px-5 py-8 text-center transition hover:border-indigo-300 hover:bg-indigo-50/40"><span className="grid h-12 w-12 place-items-center rounded-2xl bg-white text-indigo-600 shadow-sm"><UploadCloud size={22} /></span><span className="mt-3 text-sm font-bold text-slate-800">{readingPdf ? 'Reading PDF page count…' : file?.name || 'Drop your PDF here, or browse'}</span><span className="mt-1 text-xs text-slate-400">PDF only · Up to 50 MB</span></button>
+      <input ref={fileRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={(event) => { void chooseFile(event.target.files?.[0] || null) }} />
+      {fileError && <p className="mt-2 text-xs text-rose-600">{fileError}</p>}
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
-        <label className="form-label sm:col-span-2">Note title<input className="form-input mt-1.5" required value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Electric Potential & Capacitance" /></label>
-        <label className="form-label">Subject<select className="form-input mt-1.5" value={subject} onChange={(event) => setSubject(event.target.value)}>{['Physics', 'Chemistry', 'Mathematics', 'Biology', 'English', 'Other'].map((item) => <option key={item}>{item}</option>)}</select></label>
+        <label className="form-label sm:col-span-2">Note title<input className="form-input mt-1.5" required value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Sanskrit Grammar: Sandhi" /></label>
+        <label className="form-label">Subject<select className="form-input mt-1.5" value={subject} onChange={(event) => setSubject(event.target.value)}>{['Sanskrit', 'Sanskrit Grammar', 'Sanskrit Literature', 'Other'].map((item) => <option key={item}>{item}</option>)}</select></label>
         <label className="form-label">Chapter<input className="form-input mt-1.5" value={chapter} onChange={(event) => setChapter(event.target.value)} placeholder="04" /></label>
         <label className="form-label">Target batch<select className="form-input mt-1.5" value={batch} onChange={(event) => setBatch(event.target.value)}>{['Class 10 Board Foundation', 'Class 12 Science / Commerce', 'Competitive Crash Course', 'All'].map((item) => <option key={item}>{item}</option>)}</select></label>
-        <label className="form-label">Total pages<input className="form-input mt-1.5" type="number" min="1" max="500" required value={pages} onChange={(event) => setPages(event.target.value)} /></label>
+        <label className="form-label">Total pages<input className="form-input mt-1.5" type="number" min="1" value={pageCount ?? ''} readOnly placeholder={readingPdf ? 'Reading PDF…' : 'Detected from PDF'} /></label>
       </div>
-      <button disabled={busy || !file} className="btn-primary mt-5 w-full">{busy ? <><LoaderCircle className="animate-spin" size={16} /> Uploading securely…</> : <><Plus size={16} /> Upload protected PDF</>}</button>
+      <button disabled={busy || readingPdf || !file || !pageCount} className="btn-primary mt-5 w-full">{busy ? <><LoaderCircle className="animate-spin" size={16} /> Uploading securely…</> : readingPdf ? <><LoaderCircle className="animate-spin" size={16} /> Reading PDF…</> : <><Plus size={16} /> Upload protected PDF</>}</button>
       {busy && <div role="progressbar" aria-label="Uploading protected PDF" className="mt-3 h-1.5 overflow-hidden rounded-full bg-indigo-100"><div className="upload-progress h-full w-1/3 rounded-full bg-indigo-600" /></div>}
     </form>
     <div className="card p-5 sm:p-6"><div className="mb-4 flex items-center justify-between"><div><h2 className="font-display text-lg font-bold text-slate-900">Published notes</h2><p className="mt-1 text-xs text-slate-500">{notes.length} note{notes.length === 1 ? '' : 's'} available</p></div><span className="rounded-xl bg-indigo-50 p-2 text-indigo-600"><FileText size={18} /></span></div>

@@ -152,7 +152,7 @@ Deno.serve(async (request: Request) => {
     const context = canvas.getContext('2d')
     await page.render({ canvasContext: context, viewport, canvasFactory: new CanvasFactory() }).promise
 
-    const date = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }).format(new Date())
+    const date = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date())
     applyWatermark(context, width, height, `${currentProfile.full_name} • ${currentProfile.phone} • ${date}`)
 
     const stripHeight = Math.ceil(height / 3)

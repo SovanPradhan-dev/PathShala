@@ -190,6 +190,10 @@ drop policy if exists "Admins can upload raw notes" on storage.objects;
 create policy "Admins can upload raw notes" on storage.objects
 for insert with check (bucket_id = 'raw-notes' and public.is_admin());
 
+drop policy if exists "Admins can download raw notes" on storage.objects;
+create policy "Admins can download raw notes" on storage.objects
+for select using (bucket_id = 'raw-notes' and public.is_admin());
+
 drop policy if exists "Admins can delete raw notes" on storage.objects;
 create policy "Admins can delete raw notes" on storage.objects
 for delete using (bucket_id = 'raw-notes' and public.is_admin());
