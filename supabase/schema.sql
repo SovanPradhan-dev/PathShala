@@ -35,12 +35,18 @@ create table if not exists public.notes (
 
 create table if not exists public.portal_settings (
   id int primary key default 1 check (id = 1),
-  institute_name text not null default 'Apex Tuition Academy',
-  teacher_name text not null default 'Lead Educator',
+  institute_name text not null default 'Raju Sir''s Pathshala',
+  teacher_name text not null default 'Raju Sir',
   upi_id text not null default 'teacher@upi',
   qr_image_url text
 );
 insert into public.portal_settings (id) values (1) on conflict do nothing;
+alter table public.portal_settings alter column institute_name set default 'Raju Sir''s Pathshala';
+alter table public.portal_settings alter column teacher_name set default 'Raju Sir';
+update public.portal_settings
+set institute_name = case when institute_name = 'Apex Tuition Academy' then 'Raju Sir''s Pathshala' else institute_name end,
+    teacher_name = case when teacher_name = 'Lead Educator' then 'Raju Sir' else teacher_name end
+where id = 1;
 
 alter table public.profiles enable row level security;
 alter table public.notes enable row level security;

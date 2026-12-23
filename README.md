@@ -1,4 +1,4 @@
-# Apex Tuition Student Notes Portal
+# Raju Sir's Pathshala
 
 React + Vite frontend for the protected student notes portal, with Supabase Auth, Postgres/RLS, private Storage, and an Edge Function that renders individually watermarked page images.
 
@@ -6,6 +6,13 @@ React + Vite frontend for the protected student notes portal, with Supabase Auth
 
 1. Copy `.env.example` to `.env.local` and fill in the Supabase project URL and publishable key (or legacy anon key).
 2. In the Supabase SQL Editor, run `supabase/schema.sql`.
+   If you already ran an earlier version, rerun it to update the default portal branding, or run:
+
+   ```sql
+   update public.portal_settings
+   set institute_name = 'Raju Sir''s Pathshala', teacher_name = 'Raju Sir'
+   where id = 1;
+   ```
 3. Install packages and start the frontend:
 
    ```sh

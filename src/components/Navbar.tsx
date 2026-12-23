@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase'
 
 export function Navbar() {
   const [open, setOpen] = useState(false)
-  const [instituteName, setInstituteName] = useState('Apex Tuition')
+  const [instituteName, setInstituteName] = useState("Raju Sir's Pathshala")
   const { user, profile, signOut } = useAuth()
   useEffect(() => {
     void supabase.from('portal_settings').select('institute_name').eq('id', 1).maybeSingle()
