@@ -1,6 +1,5 @@
 import { createClient } from 'supabase'
-import { createCanvas, DOMMatrix, ImageData, Path2D } from 'canvas'
-import * as pdfjs from 'pdfjs'
+import * as mupdf from 'mupdf'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -23,24 +22,6 @@ type ProfileRow = {
 }
 
 type NoteRow = { id: string; storage_path: string; batch: string; subject: string; total_pages: number }
-type DrawingContext = Pick<CanvasRenderingContext2D, 'save' | 'restore' | 'fillStyle' | 'font' | 'textAlign' | 'textBaseline' | 'translate' | 'rotate' | 'fillText' | 'globalAlpha'>
-
-class CanvasFactory {
-  create(width: number, height: number) {
-    const canvas = createCanvas(width, height)
-    return { canvas, context: canvas.getContext('2d') }
-  }
-
-  reset(canvasAndContext: { canvas: ReturnType<typeof createCanvas> }, width: number, height: number) {
-    canvasAndContext.canvas.width = width
-    canvasAndContext.canvas.height = height
-  }
-
-  destroy(canvasAndContext: { canvas: ReturnType<typeof createCanvas> }) {
-    canvasAndContext.canvas.width = 0
-    canvasAndContext.canvas.height = 0
-  }
-}
 
 function jsonResponse(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), {
@@ -56,21 +37,6 @@ function toBase64(bytes: Uint8Array): string {
     binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + chunkSize, bytes.length)))
   }
   return btoa(binary)
-}
-
-function applyWatermark(context: DrawingContext, width: number, height: number, text: string) {
-  context.save()
-  context.globalAlpha = 0.16
-  context.fillStyle = '#334155'
-  context.font = '16px sans-serif'
-  context.textAlign = 'center'
-  context.textBaseline = 'middle'
-  context.translate(width / 2, height / 2)
-  context.rotate(-Math.PI / 5)
-  for (let y = -height; y <= height; y += 145) {
-    for (let x = -width; x <= width; x += 310) context.fillText(text, x, y, 300)
-  }
-  context.restore()
 }
 
 Deno.serve(async (request: Request) => {
@@ -138,42 +104,76 @@ Deno.serve(async (request: Request) => {
   if (downloadError || !pdfFile) return jsonResponse({ error: 'The protected note file could not be loaded.' }, 500)
 
   try {
-    Object.assign(globalThis, { DOMMatrix, ImageData, Path2D })
     const pdfBytes = new Uint8Array(await pdfFile.arrayBuffer())
-    const document = await pdfjs.getDocument({ data: pdfBytes, disableWorker: true, useSystemFonts: true }).promise
-    if (input.pageNumber > document.numPages) {
-      await document.destroy()
-      return jsonResponse({ error: 'Requested page is outside the uploaded PDF.' }, 400)
-    }
-    const page = await document.getPage(input.pageNumber)
-    const baseViewport = page.getViewport({ scale: 1 })
-    const scale = Math.min(1.75, 2200 / baseViewport.width, 3200 / baseViewport.height)
-    const viewport = page.getViewport({ scale })
-    const width = Math.ceil(viewport.width)
-    const height = Math.ceil(viewport.height)
-    const canvas = createCanvas(width, height)
-    const context = canvas.getContext('2d')
-    await page.render({ canvasContext: context, viewport, canvasFactory: new CanvasFactory() }).promise
+    const doc = mupdf.Document.openDocument(pdfBytes, 'application/pdf')
+    try {
+      if (input.pageNumber > doc.countPages()) {
+        return jsonResponse({ error: 'Requested page is outside the uploaded PDF.' }, 400)
+      }
+      const page = doc.loadPage(input.pageNumber - 1)
+      try {
+        const bounds = page.getBounds()
+        const widthPt = bounds[2] - bounds[0]
+        const heightPt = bounds[3] - bounds[1]
+        const scale = Math.min(1.75, 2200 / widthPt, 3200 / heightPt)
+        const width = Math.ceil(widthPt * scale)
+        const height = Math.ceil(heightPt * scale)
 
-    const date = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date())
-    applyWatermark(context, width, height, `${currentProfile.full_name} • ${currentProfile.phone} • ${date}`)
+        const date = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }).format(new Date())
+        const watermark = `${currentProfile.full_name} • ${currentProfile.phone} • ${date}`
 
-    const stripHeight = Math.ceil(height / 3)
-    const strips: string[] = []
-    for (let index = 0; index < 3; index += 1) {
-      const strip = createCanvas(width, stripHeight)
-      const stripContext = strip.getContext('2d')
-      const sourceY = index * stripHeight
-      const sourceHeight = Math.max(0, Math.min(stripHeight, height - sourceY))
-      if (sourceHeight > 0) stripContext.drawImage(canvas, 0, sourceY, width, sourceHeight, 0, 0, width, sourceHeight)
-      strips.push(toBase64(strip.toBuffer('image/png')))
-      strip.width = 0
-      strip.height = 0
+        const list = page.toDisplayList()
+        const font = new mupdf.Font('Helvetica')
+        const fontSizePt = 16 / scale
+        const approxTextWidthPt = watermark.length * fontSizePt * 0.55
+        const stripHeight = Math.ceil(height / 3)
+        const strips: string[] = []
+        try {
+          for (let index = 0; index < 3; index += 1) {
+            const bandY = index * stripHeight
+            const bandHeight = Math.max(0, Math.min(stripHeight, height - bandY))
+            const pixmap = new mupdf.Pixmap(mupdf.ColorSpace.DeviceRGB, [0, 0, width, bandHeight], false)
+            const device = new mupdf.DrawDevice(
+              [scale, 0, 0, scale, -bounds[0] * scale, -bounds[1] * scale - bandY],
+              pixmap,
+            )
+            try {
+              pixmap.clear(255)
+              list.run(device, mupdf.Matrix.identity)
+              for (let cyPx = bandY + 72; cyPx < bandY + bandHeight + 145; cyPx += 145) {
+                const trm = mupdf.Matrix.concat(
+                  mupdf.Matrix.concat(mupdf.Matrix.rotate(-36), mupdf.Matrix.translate(-approxTextWidthPt / 2, 0)),
+                  mupdf.Matrix.translate(bounds[0] + widthPt / 2, bounds[1] + cyPx / scale),
+                )
+                const text = new mupdf.Text()
+                try {
+                  text.showString(font, [fontSizePt, 0, 0, -fontSizePt, 0, 0], watermark)
+                  device.fillText(text, trm, mupdf.ColorSpace.DeviceRGB, [0.2, 0.25, 0.33], 128)
+                } finally {
+                  text.destroy()
+                }
+              }
+            } finally {
+              device.close()
+              device.destroy()
+            }
+            try {
+              strips.push(toBase64(new Uint8Array(pixmap.asPNG())))
+            } finally {
+              pixmap.destroy()
+            }
+          }
+        } finally {
+          font.destroy()
+          list.destroy()
+        }
+        return jsonResponse({ strips, width, height }, 200)
+      } finally {
+        page.destroy()
+      }
+    } finally {
+      doc.destroy()
     }
-    await document.destroy()
-    canvas.width = 0
-    canvas.height = 0
-    return jsonResponse({ strips, width, height }, 200)
   } catch (error) {
     console.error('Note rendering failed:', error)
     return jsonResponse({ error: 'This page could not be rendered. Please contact the institute.' }, 500)

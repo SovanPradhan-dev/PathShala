@@ -1,7 +1,6 @@
 {
   "imports": {
     "supabase": "npm:@supabase/supabase-js@2.49.1",
-    "canvas": "npm:@napi-rs/canvas@0.1.68",
-    "pdfjs": "npm:pdfjs-dist@4.10.38/legacy/build/pdf.mjs"
+    "mupdf": "npm:mupdf@1.28.6"
   }
 }

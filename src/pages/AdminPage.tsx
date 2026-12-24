@@ -35,17 +35,18 @@ export function AdminPage() {
     ])
     const error = studentResult.error || noteResult.error || settingsResult.error
     if (error) toast.error(`Admin data could not be loaded: ${error.message}`)
-    setStudents((studentResult.data || []) as Profile[])
+    setStudents(((studentResult.data || []) as Profile[]).filter((item) => item.role === 'student' && item.id !== profile?.id))
     setNotes(((noteResult.data || []) as Note[]).filter((note) => note.subject.toLowerCase().includes('sanskrit')))
     setSettings(settingsResult.data as PortalSettings | null)
     setLoading(false)
-  }, [])
+  }, [profile?.id])
   useEffect(() => { void loadData() }, [loadData])
   useEffect(() => () => { if (refreshTimer.current) window.clearTimeout(refreshTimer.current) }, [])
 
   const pendingCount = students.filter((student) => !student.is_paid && student.payment_ref).length
   const paidCount = students.filter((student) => student.is_paid).length
   const visibleStudents = useMemo(() => students.filter((student) => {
+    if (student.role !== 'student' || student.id === profile?.id) return false
     const needle = search.toLowerCase()
     const matchesText = `${student.full_name} ${student.phone} ${student.payment_ref || ''} ${student.batch} ${student.payment_batch || ''}`.toLowerCase().includes(needle)
     const matchesFilter = filter === 'All' || (filter === 'Pending Approval' ? !student.is_paid && Boolean(student.payment_ref) : filter === 'Paid' ? student.is_paid : !student.is_paid && !student.payment_ref)
